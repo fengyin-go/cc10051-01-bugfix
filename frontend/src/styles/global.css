@@ -70,3 +70,24 @@ body { margin: 0; background: #f6f8fb; color: #1f2937; }
 .analysis-chart { display: flex; align-items: flex-end; gap: 8px; height: 160px; padding: 12px 0; }
 .analysis-bar { flex: 1; border-radius: 4px 4px 0 0; background: var(--brand); min-width: 24px; position: relative; transition: height 0.4s; }
 .analysis-bar span { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--muted); white-space: nowrap; }
+/* 抽取断点 / 游标核对领域面板 */
+.detail-row > td { background: #f8fafc; padding: 0 !important; }
+.receipt-panel { border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 14px; margin: 8px; }
+.panel-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.panel-subhead { font-size: 13px; color: #334155; margin: 14px 0 6px; }
+.panel-info { font-size: 13px; color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: 6px; padding: 8px 10px; }
+.panel-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
+.mini-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.mini-field input, .mini-field select { min-width: 180px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.btn.small { padding: 5px 10px; font-size: 12px; }
+.btn.danger { color: #b42318; border-color: #fecdca; }
+.receipt-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.receipt-table th, .receipt-table td { border: 1px solid var(--border); padding: 6px 8px; font-size: 12px; text-align: left; }
+.reason-cell { color: #b42318; max-width: 280px; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap; }
+.badge-ok { background: #dcfae6; color: #067647; }
+.badge-warn { background: #fef0c7; color: #b54708; }
+.badge-dead { background: #f2f4f7; color: #667085; }
+.badge-open { background: #e0edff; color: #1f6feb; }
+.verify-summary { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.stat-chip { background: #f8fafc; border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px; font-size: 12px; color: var(--muted); }

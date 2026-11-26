@@ -1,6 +1,15 @@
 import { request } from './client'
 import { moduleMeta } from '@/data/modules'
-import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
+import type {
+  ActionResult,
+  ClaimResponse,
+  CompleteResponse,
+  EntryRow,
+  OverviewResult,
+  PageResult,
+  ReceiptRow,
+  VerifyReport,
+} from '@/data/types'
 
 export { moduleMeta }
 
@@ -57,5 +66,79 @@ export async function downloadEntries(
 export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
+  return await response.json()
+}
+
+// ---- 记录抽取作业：游标领取回执、断线续办、幂等完成确认 ----
+
+export async function claimExtractInterval(
+  id: number,
+  rangeFrom?: number,
+  rangeTo?: number,
+): Promise<ClaimResponse> {
+  const response = await request(`/api/record_extract/${id}/claim`, {
+    method: 'POST',
+    body: JSON.stringify({ range_from: rangeFrom ?? null, range_to: rangeTo ?? null }),
+  })
+  return await response.json()
+}
+
+export async function resumeExtract(id: number): Promise<ClaimResponse> {
+  const response = await request(`/api/record_extract/${id}/resume`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+  return await response.json()
+}
+
+export async function disconnectExtract(
+  id: number,
+  reason = '提交前连接中断',
+): Promise<{ ok: boolean; message: string; pending_ranges: unknown[] }> {
+  const response = await request(`/api/record_extract/${id}/disconnect`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+  })
+  return await response.json()
+}
+
+export async function completeExtract(
+  id: number,
+  recordCount: number,
+  receiptNo?: string,
+): Promise<CompleteResponse> {
+  const response = await request(`/api/record_extract/${id}/complete`, {
+    method: 'POST',
+    body: JSON.stringify({ record_count: recordCount, receipt_no: receiptNo ?? null }),
+  })
+  return await response.json()
+}
+
+export async function listReceipts(id: number): Promise<{ items: ReceiptRow[] }> {
+  const response = await request(`/api/record_extract/${id}/receipts`)
+  if (!response.ok) throw new Error('游标回执读取失败')
+  return await response.json()
+}
+
+// ---- 同步游标：进度核对与迟到回执处置 ----
+
+export async function verifyCursor(id: number): Promise<VerifyReport> {
+  const response = await request(`/api/sync_cursor/${id}/verify`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+  if (!response.ok) throw new Error('游标进度核对失败')
+  return await response.json()
+}
+
+export async function settleCursorReceipt(
+  id: number,
+  receiptNo: string,
+  decision: 'discard' | 'requeue',
+): Promise<{ ok: boolean; message: string; receipt: ReceiptRow }> {
+  const response = await request(`/api/sync_cursor/${id}/settle`, {
+    method: 'POST',
+    body: JSON.stringify({ receipt_no: receiptNo, decision }),
+  })
   return await response.json()
 }

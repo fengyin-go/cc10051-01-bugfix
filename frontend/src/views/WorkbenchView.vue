@@ -40,28 +40,49 @@
     <table class="data-table">
       <thead>
         <tr>
+          <th>展开</th>
           <th v-for="column in meta.fields" :key="column">{{ column }}</th>
           <th>当前状态</th>
           <th>可执行动作</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in rows" :key="String(row.id)" :data-testid="`row-${row.id}`" :data-status="String(row.status)">
-          <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
-          <td>{{ row.status }}</td>
-          <td class="row-actions">
-            <button
-              v-for="action in meta.actions"
-              :key="action"
-              class="link"
-              type="button"
-              :data-testid="`action-${row.id}-${action}`"
-              @click="runAction(action, row)"
-            >
-              {{ action }}
-            </button>
-          </td>
-        </tr>
+        <template v-for="row in rows" :key="String(row.id)">
+          <tr :data-testid="`row-${row.id}`" :data-status="String(row.status)">
+            <td>
+              <button
+                v-if="hasDomainPanel"
+                class="link"
+                type="button"
+                :data-testid="`expand-${row.id}`"
+                @click="toggleExpand(row.id)"
+              >
+                {{ expandedId === row.id ? '收起' : '展开' }}
+              </button>
+              <span v-else>—</span>
+            </td>
+            <td v-for="column in meta.fields" :key="column">{{ row[column] ?? '—' }}</td>
+            <td>{{ row.status }}</td>
+            <td class="row-actions">
+              <button
+                v-for="action in meta.actions"
+                :key="action"
+                class="link"
+                type="button"
+                :data-testid="`action-${row.id}-${action}`"
+                @click="runAction(action, row)"
+              >
+                {{ action }}
+              </button>
+            </td>
+          </tr>
+          <tr v-if="hasDomainPanel && expandedId === row.id" :data-testid="`detail-${row.id}`" class="detail-row">
+            <td :colspan="meta.fields.length + 3">
+              <ExtractReceiptPanel v-if="meta.key === 'record_extract'" :row="row" @changed="reload" />
+              <CursorVerifyPanel v-else-if="meta.key === 'sync_cursor'" :row="row" @changed="reload" />
+            </td>
+          </tr>
+        </template>
         <tr v-if="!rows.length">
           <td :colspan="meta.fields.length + 2" class="empty-state">
             暂无{{ meta.name }}数据，可先登记{{ meta.entity }}
@@ -97,6 +118,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import {
+  claimExtractInterval,
   createEntry,
   downloadEntries,
   listEntries,
@@ -104,6 +126,8 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import CursorVerifyPanel from '@/views/panels/CursorVerifyPanel.vue'
+import ExtractReceiptPanel from '@/views/panels/ExtractReceiptPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,6 +139,8 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const expandedId = ref<number | null>(null)
+const hasDomainPanel = meta.key === 'record_extract' || meta.key === 'sync_cursor'
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -165,9 +191,23 @@ async function submitCreate() {
   }
 }
 
+function toggleExpand(id: number) {
+  expandedId.value = expandedId.value === id ? null : id
+}
+
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
   try {
+    // 记录抽取作业的「启动作业」必须走游标领取：按同源同实体的已确认
+    // 游标起跑并出具回执，不能只做无业务口径的状态流转。
+    if (meta.key === 'record_extract' && action === '启动作业') {
+      const claim = await claimExtractInterval(Number(row.id))
+      if (!claim.ok) throw new Error(claim.message)
+      errorMessage.value = ''
+      expandedId.value = Number(row.id)
+      await reload()
+      return
+    }
     const result = await applyAction(meta.key, Number(row.id), action)
     if (!result.ok) throw new Error(result.message)
     await reload()
